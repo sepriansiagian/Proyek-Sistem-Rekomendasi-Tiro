@@ -1,0 +1,106 @@
+{
+  "version": "w12-final-v1",
+  "frozen_at": "2026-11-29T13:52:52+00:00",
+  "status": "frozen on validation; test is locked and must be evaluated once, in W13, without retuning",
+  "model": {
+    "name": "hybrid",
+    "score": "z_u(MF) + gamma*z_u(TFIDF) - alpha*pop_norm + beta*1[long tail]",
+    "z_score": "per user over unseen candidates",
+    "pop_norm": "log(1+train_count)/log(1+max_train_count)",
+    "mf": {
+      "algorithm": "truncated SVD (scipy svds) of explicit 1-5 training ratings",
+      "factors": 32,
+      "tol": 0.0001,
+      "max_iter": 7000
+    },
+    "tfidf": {
+      "fields": [
+        "title",
+        "content_text_basic"
+      ],
+      "max_features": 20000,
+      "ngram_max": 1,
+      "min_df": 2,
+      "profile_weight": "max(rating-3, 0.25)"
+    },
+    "gamma": 8,
+    "alpha": 0,
+    "beta": 24
+  },
+  "comparison_models": {
+    "popularity": "training interaction count",
+    "mf": {
+      "factors": 32
+    },
+    "tfidf": {
+      "max_features": 20000,
+      "ngram_max": 1,
+      "min_df": 2
+    },
+    "rerank": {
+      "mf_factors": 32,
+      "alpha": 0,
+      "beta": 15
+    }
+  },
+  "seed": 42,
+  "protocol": {
+    "split": "official absolute-timestamp split (no reshuffle, no new split)",
+    "train_file": "interactions_train.csv",
+    "validation_file": "interactions_validation.csv",
+    "candidate_file": "candidate_items_warm.csv",
+    "item_file": "items.csv",
+    "relevant_rating_min": 4.0,
+    "top_k": 10,
+    "long_tail_max_train_interactions": 5,
+    "head_item_share": 0.2,
+    "candidate_policy": "shared warm candidate universe minus each user's training items",
+    "evaluable_user_policy": "user has >=1 training interaction and >=1 relevant validation item in the warm candidate universe",
+    "evaluable_users": 11850,
+    "candidate_items": 22753,
+    "popularity_definition": "all training interactions (any rating)",
+    "tie_break": "ascending item_id",
+    "cutoffs": [
+      10,
+      20,
+      50
+    ],
+    "primary_metric": "ndcg@10",
+    "test_used": false
+  },
+  "search": {
+    "method": "exhaustive grid search on validation",
+    "space": "configs/w12_search_space.json",
+    "rule": "max long_tail_exposure@10 subject to ndcg@10 >= 0.95 * ndcg@10 of the selected E2 MF; ties -> catalog_coverage@10 -> smaller weight sum",
+    "final_rule": "same rule applied to the union of E4 and E5",
+    "ndcg_floor": 0.007435861991170426
+  },
+  "validation_metrics": {
+    "recall@10": 0.012020577943883975,
+    "ndcg@10": 0.00745815732377623,
+    "catalog_coverage@10": 0.5743418450314244,
+    "catalog_items_recommended@10": 13068,
+    "average_recommended_popularity@10": 82.98691139240506,
+    "long_tail_exposure@10": 0.6390464135021097,
+    "head_exposure@10": 0.22138396624472573,
+    "exposure_gini@10": 0.8286105983891214,
+    "long_tail_relevant_hits@10": 98,
+    "long_tail_recall@10": 0.0213089802130898
+  },
+  "provenance": {
+    "git_commit": "da2874d",
+    "git_dirty": true,
+    "data_sha256_12": "221578629c83",
+    "items_sha256_12": "982e62598254",
+    "code_sha256_12": {
+      "run_w12_final.py": "fe2496019a5d",
+      "cp3_protocol.py": "995eb67a3aa8",
+      "cp3_models.py": "dde6b252dc9c"
+    },
+    "search_space_sha256_12": "a3c42103deae",
+    "python": "3.12.7",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scipy": "1.18.1"
+  }
+}
