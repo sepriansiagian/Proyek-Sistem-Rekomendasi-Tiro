@@ -84,6 +84,7 @@ python run_w13_final.py --open-test --test-file data/interactions_test.csv --fit
 | `experiments/w13_rehearsal/` | Hasil rehearsal di validation, termasuk cek kecocokan dengan metrik freeze W12. |
 | `experiments/w13_final/` | Hasil test, `TEST_OPENED.json` (penanda run sekali pakai), dan `run_info.json` (hash file test, commit, cek leakage). |
 | `reports/w13/hasil_test.md` | Tabel hasil test yang dibuat otomatis. |
+| `make_w13_stat_audit.py` | Audit statistik hasil W12 di validation: koreksi Holm dan uji post-hoc Hybrid (4, 0, 0). Laporan: `reports/w13/koreksi_uji_berganda.md`. |
 
 Pengaman yang dijalankan sebelum test dibaca:
 
