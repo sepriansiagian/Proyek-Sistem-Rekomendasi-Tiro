@@ -1,11 +1,16 @@
 """Leakage checklist — harus 12/12 PASS sebelum eksperimen penuh dimulai.
 
     python scripts/02_check_protocol.py
+
+Exit codes:
+    0  — semua check PASS
+    1  — satu atau lebih check FAIL
 """
 from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -86,11 +91,16 @@ def main():
     checks = run_checks(train, valid, item_ids, items, protocol)
     passed = sum(c["passed"] for c in checks)
     total = len(checks)
+    failed = [c["name"] for c in checks if not c["passed"]]
+
     print(f"\nHasil: {passed}/{total} PASS")
+    if failed:
+        print(f"FAIL checks: {', '.join(failed)}")
 
     output = ROOT / "outputs" / "protocol" / "protocol_report.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
         "train_rows": int(len(train)),
         "validation_rows": int(len(valid)),
         "evaluable_users": len(protocol.user_ids),
@@ -100,6 +110,7 @@ def main():
         "checks": checks,
         "passed": passed,
         "total": total,
+        "failed_checks": failed,
     }
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"Laporan disimpan ke {output}", flush=True)
