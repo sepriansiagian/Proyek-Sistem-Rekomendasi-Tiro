@@ -1,0 +1,88 @@
+{
+  "description": "Code hashes re-verified against the W12 freeze. A record is accepted by run_w13_final.py only if all_match is true. final_config.json is unchanged.",
+  "records": [
+    {
+      "verified_at": "2026-12-02T04:08:20+00:00",
+      "git_commit": "36d6b66",
+      "git_dirty": false,
+      "reason": "Merge cp3 (PR #4-#9, Kevin): cp3_protocol.py menambah metrik @20/@50 dan field item, cp3_models.py menambah EASE dan LLM rerank. Disepakati tim.",
+      "code_sha256_12": {
+        "run_w12_final.py": "fe2496019a5d",
+        "cp3_protocol.py": "9e8071b5c2a1",
+        "cp3_models.py": "05173cae3127"
+      },
+      "frozen_code_sha256_12": {
+        "run_w12_final.py": "fe2496019a5d",
+        "cp3_protocol.py": "995eb67a3aa8",
+        "cp3_models.py": "dde6b252dc9c"
+      },
+      "all_match": true,
+      "rel_tol": 0.001,
+      "metrics": [
+        {
+          "metric": "recall@10",
+          "frozen": 0.012020577943883975,
+          "rebuilt": 0.012020577943883975,
+          "match": true
+        },
+        {
+          "metric": "ndcg@10",
+          "frozen": 0.00745815732377623,
+          "rebuilt": 0.00745815732377623,
+          "match": true
+        },
+        {
+          "metric": "catalog_coverage@10",
+          "frozen": 0.5743418450314244,
+          "rebuilt": 0.5743418450314244,
+          "match": true
+        },
+        {
+          "metric": "catalog_items_recommended@10",
+          "frozen": 13068,
+          "rebuilt": 13068,
+          "match": true
+        },
+        {
+          "metric": "average_recommended_popularity@10",
+          "frozen": 82.98691139240506,
+          "rebuilt": 82.99222784810127,
+          "match": true
+        },
+        {
+          "metric": "long_tail_exposure@10",
+          "frozen": 0.6390464135021097,
+          "rebuilt": 0.6390379746835443,
+          "match": true
+        },
+        {
+          "metric": "head_exposure@10",
+          "frozen": 0.22138396624472573,
+          "rebuilt": 0.22139240506329114,
+          "match": true
+        },
+        {
+          "metric": "exposure_gini@10",
+          "frozen": 0.8286105983891214,
+          "rebuilt": 0.8286117117954122,
+          "match": true
+        },
+        {
+          "metric": "long_tail_relevant_hits@10",
+          "frozen": 98,
+          "rebuilt": 98,
+          "match": true
+        },
+        {
+          "metric": "long_tail_recall@10",
+          "frozen": 0.0213089802130898,
+          "rebuilt": 0.0213089802130898,
+          "match": true
+        }
+      ],
+      "python": "3.15.0",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    }
+  ]
+}

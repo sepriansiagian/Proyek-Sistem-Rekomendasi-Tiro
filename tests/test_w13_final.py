@@ -58,20 +58,50 @@ class IntegrityTests(unittest.TestCase):
     def test_current_tree_matches_freeze(self):
         self.assertEqual(T.integrity_problems(self.frozen), [])
 
-    def test_changed_model_code_is_detected(self):
+    def copy_tree(self, with_reverification=True):
         tmp = Path(tempfile.mkdtemp())
-        try:
-            for name in T.FROZEN_CODE:
-                shutil.copy(ROOT / name, tmp / name)
-            (tmp / "configs").mkdir()
-            shutil.copy(T.SEARCH_SPACE, tmp / "configs" / T.SEARCH_SPACE.name)
-            with (tmp / "cp3_models.py").open("a", encoding="utf-8") as fh:
-                fh.write("\n# tuned after freeze\n")
-            problems = T.integrity_problems(self.frozen, root=tmp)
-            self.assertEqual(len(problems), 1)
-            self.assertIn("cp3_models.py", problems[0])
-        finally:
-            shutil.rmtree(tmp)
+        self.addCleanup(shutil.rmtree, tmp)
+        for name in T.FROZEN_CODE:
+            shutil.copy(ROOT / name, tmp / name)
+        (tmp / "configs").mkdir()
+        shutil.copy(T.SEARCH_SPACE, tmp / "configs" / T.SEARCH_SPACE.name)
+        if with_reverification and T.REVERIFY.is_file():
+            shutil.copy(T.REVERIFY, tmp / "configs" / T.REVERIFY.name)
+        return tmp
+
+    def write_reverification(self, root, all_match):
+        record = {"all_match": all_match,
+                  "code_sha256_12": {name: T.W.sha(root / name) for name in T.FROZEN_CODE}}
+        (root / "configs" / T.REVERIFY.name).write_text(json.dumps({"records": [record]}), encoding="utf-8")
+
+    def test_changed_model_code_is_detected(self):
+        tmp = self.copy_tree()
+        with (tmp / "cp3_models.py").open("a", encoding="utf-8") as fh:
+            fh.write("\n# tuned after freeze\n")
+        problems = T.integrity_problems(self.frozen, root=tmp)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("cp3_models.py", problems[0])
+
+    def test_reverified_code_is_accepted(self):
+        tmp = self.copy_tree(with_reverification=False)
+        with (tmp / "cp3_models.py").open("a", encoding="utf-8") as fh:
+            fh.write("\n# refactor that keeps the frozen metrics\n")
+        self.write_reverification(tmp, all_match=True)
+        self.assertEqual(T.integrity_problems(self.frozen, root=tmp), [])
+
+    def test_failed_reverification_is_not_accepted(self):
+        tmp = self.copy_tree(with_reverification=False)
+        with (tmp / "cp3_models.py").open("a", encoding="utf-8") as fh:
+            fh.write("\n# change that moved the metrics\n")
+        self.write_reverification(tmp, all_match=False)
+        problems = T.integrity_problems(self.frozen, root=tmp)
+        self.assertTrue(any("cp3_models.py" in p for p in problems))
+
+    def test_data_is_still_checked_when_code_is_skipped(self):
+        changed = {**self.frozen, "provenance": {**self.frozen["provenance"], "data_sha256_12": "000000000000"}}
+        problems = T.integrity_problems(changed, check_code=False)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("train/validation", problems[0])
 
 
 class ValidationTestOrderTests(unittest.TestCase):
@@ -110,6 +140,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(T.parse_args(["--rehearsal"]).fit_on, "train")
         with self.assertRaises(SystemExit):
             T.parse_args(["--rehearsal", "--fit-on", "train+validation"])
+
+    def test_reverify_code_takes_a_reason_only(self):
+        self.assertEqual(T.parse_args(["--reverify-code", "refactor"]).reverify_code, "refactor")
+        with self.assertRaises(SystemExit):
+            T.parse_args(["--reverify-code", "x", "--fit-on", "train"])
 
     def test_modes_are_exclusive(self):
         with self.assertRaises(SystemExit):
