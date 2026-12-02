@@ -68,6 +68,36 @@ py -3.12 run_w12_final.py                   # tuning penuh; menimpa experiments/
 | `experiments/w12_final/` | Hasil grid, ablation, uji statistik, dan metrik per user. |
 | `reports/w12/freeze_model_dan_eksperimen.md` | Dokumentasi freeze. |
 
+## W13 — Evaluasi final di test
+
+Test hanya dibuka **satu kali**, dengan model yang di-freeze di W12 dan tanpa tuning ulang.
+
+```powershell
+python run_w13_final.py --rehearsal                       # gladi bersih di validation; test tetap tertutup
+python run_w13_final.py --open-test --test-file data/interactions_test.csv --fit-on train+validation
+```
+
+| File | Isi |
+|---|---|
+| `run_w13_final.py` | Membangun ulang Popularity, MF, TF-IDF, rerank, dan model final dari `configs/final_config.json`, lalu mengevaluasinya. |
+| `tests/test_w13_final.py` | Test pengaman: test hanya bisa dibuka sekali, deteksi perubahan kode setelah freeze, koreksi Holm, dan aturan CLI. |
+| `experiments/w13_rehearsal/` | Hasil rehearsal di validation, termasuk cek kecocokan dengan metrik freeze W12. |
+| `experiments/w13_final/` | Hasil test, `TEST_OPENED.json` (penanda run sekali pakai), dan `run_info.json` (hash file test, commit, cek leakage). |
+| `reports/w13/hasil_test.md` | Tabel hasil test yang dibuat otomatis. |
+
+Pengaman yang dijalankan sebelum test dibaca:
+
+- Hash `cp3_protocol.py`, `cp3_models.py`, `run_w12_final.py`, data train/validation, `items.csv`, dan search space harus sama dengan yang dicatat di `configs/final_config.json`. Kalau berbeda, run dibatalkan.
+- `experiments/w13_final/TEST_OPENED.json` ditulis sebelum file test dibaca. Kalau file ini sudah ada, run kedua ditolak. Commit file ini bersama hasilnya.
+- Test harus sepenuhnya setelah validation (timestamp) dan tidak boleh berbagi pasangan user-item dengan validation.
+
+**Keputusan tim sebelum membuka test: `--fit-on`.** Pilihan ini wajib diisi secara eksplisit.
+
+- `train`: model yang dievaluasi persis model yang di-freeze. Interaksi validation tidak dipakai untuk fitting dan tidak dikeluarkan dari kandidat.
+- `train+validation`: hyperparameter sama, tetapi model di-fit ulang dengan semua data sebelum periode test. Popularitas, batas long-tail, dan item yang sudah dilihat user dihitung dari train + validation. Ini praktik umum untuk evaluasi final.
+
+Hasil di test menambahkan p-value terkoreksi Holm (`wilcoxon_p_holm`) karena ada banyak perbandingan sekaligus.
+
 ## W6 — Baseline dan sanity check
 
 ```powershell
@@ -85,4 +115,4 @@ python run_sanity_audit.py --output-dir outputs/w6_sanity_final
 - `data/items.csv`: metadata produk (`title`, `content_text_basic`) untuk TF-IDF CBF.
 - Relevansi: rating validation ≥4. Cutoff Top-10. Item train milik user dikeluarkan dari kandidat.
 - Long-tail: item dengan ≤5 interaksi training.
-- Test set tidak ada di repository dan tidak digunakan sebelum evaluasi final W13.
+- Test set tidak ada di repository dan hanya dibuka sekali lewat `run_w13_final.py --open-test`.
