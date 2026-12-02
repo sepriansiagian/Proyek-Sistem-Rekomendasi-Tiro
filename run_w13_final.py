@@ -5,6 +5,11 @@
         configs/final_config.json, fitted on train, and checks that the final model
         reproduces the frozen validation metrics. Output: experiments/w13_rehearsal/.
 
+    python run_w13_final.py --reverify-code "alasan perubahan kode"
+        Only after model code changed since the freeze: rebuilds the final model and, if all
+        frozen validation metrics still match, records the new code hashes as accepted in
+        configs/w13_code_reverification.json. final_config.json is never edited.
+
     python run_w13_final.py --open-test --test-file data/interactions_test.csv --fit-on train+validation
         The real W13 run. It can happen only once: experiments/w13_final/TEST_OPENED.json
         is written before the test file is read, and its presence blocks any later run.
@@ -40,6 +45,7 @@ SEARCH_SPACE = ROOT / "configs" / "w12_search_space.json"
 OUT_TEST = ROOT / "experiments" / "w13_final"
 OUT_REHEARSAL = ROOT / "experiments" / "w13_rehearsal"
 REPORT = ROOT / "reports" / "w13" / "hasil_test.md"
+REVERIFY = ROOT / "configs" / "w13_code_reverification.json"
 MARKER = "TEST_OPENED.json"
 FROZEN_CODE = ("run_w12_final.py", "cp3_protocol.py", "cp3_models.py")
 FIT_CHOICES = ("train", "train+validation")
@@ -54,14 +60,32 @@ def file_sha(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def integrity_problems(frozen: dict, root: Path = ROOT) -> list[str]:
-    """Differences between the working tree and the provenance recorded at freeze time."""
+def reverified_hashes(root: Path = ROOT) -> dict[str, set[str]]:
+    """Code hashes accepted after a successful --reverify-code (all frozen metrics matched)."""
+    path = root / REVERIFY.relative_to(ROOT)
+    accepted = {name: set() for name in FROZEN_CODE}
+    if path.is_file():
+        for record in json.loads(path.read_text(encoding="utf-8"))["records"]:
+            if record.get("all_match") is True:
+                for name in FROZEN_CODE:
+                    accepted[name].add(record["code_sha256_12"][name])
+    return accepted
+
+
+def integrity_problems(frozen: dict, root: Path = ROOT, check_code: bool = True) -> list[str]:
+    """Differences between the working tree and the provenance recorded at freeze time.
+
+    Model code may also match a hash recorded by --reverify-code. Data, items, and the
+    search space must always match the freeze exactly.
+    """
     prov = frozen["provenance"]
     problems = []
-    for name in FROZEN_CODE:
+    accepted = reverified_hashes(root)
+    for name in FROZEN_CODE if check_code else ():
         got, want = W.sha(root / name), prov["code_sha256_12"][name]
-        if got != want:
-            problems.append(f"{name}: sha {got} != frozen {want}")
+        if got != want and got not in accepted[name]:
+            problems.append(f"{name}: sha {got} != frozen {want} and not re-verified "
+                            "(run: python run_w13_final.py --reverify-code)")
     if W.data_fingerprint() != prov["data_sha256_12"]:
         problems.append(f"train/validation/candidates: sha {W.data_fingerprint()} != frozen {prov['data_sha256_12']}")
     if W.sha(P.DATA / P.PROTOCOL["item_file"]) != prov["items_sha256_12"]:
@@ -306,15 +330,61 @@ def run(mode: str, fit_on: str, test_file: Path | None = None) -> int:
     return 0
 
 
+def reverify_code(reason: str) -> int:
+    """Rebuild the frozen final model with the current code and, if every frozen validation
+    metric still matches, record the current code hashes as accepted for W13.
+
+    Never edits configs/final_config.json. Data, items, and search space must be unchanged.
+    """
+    frozen = json.loads(FREEZE.read_text(encoding="utf-8"))
+    problems = integrity_problems(frozen, check_code=False)
+    if problems:
+        print("Data/search space berbeda dari freeze; tidak bisa diverifikasi ulang:\n  "
+              + "\n  ".join(problems), file=sys.stderr)
+        return 2
+    m = frozen["model"]
+    train, _, _, items, protocol = P.load_development_data()
+    mf = M.train_mf(train, protocol, m["mf"]["factors"], frozen["seed"], m["mf"]["max_iter"])
+    key = (m["gamma"], m["alpha"], m["beta"])
+    fn = W.combined_batch_fn(protocol, mf, W.fit_tfidf(train, items, protocol, m["tfidf"]["max_features"]))
+    got = W.top10_summary(W.rank_all(protocol, fn, [key])[key], protocol)
+    check = compare_to_freeze([{"model": m["name"], **got}], frozen)
+    for r in check:
+        print(f"{'OK  ' if r['match'] else 'DIFF'} {r['metric']}: frozen={r['frozen']:.8f} rebuilt={r['rebuilt']:.8f}")
+    prov = W.provenance()
+    record = {"verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+              "git_commit": prov["git_commit"], "git_dirty": prov["git_dirty"], "reason": reason,
+              "code_sha256_12": {name: W.sha(ROOT / name) for name in FROZEN_CODE},
+              "frozen_code_sha256_12": frozen["provenance"]["code_sha256_12"],
+              "all_match": all(r["match"] for r in check), "rel_tol": REL_TOL, "metrics": check,
+              "python": prov["python"], "numpy": prov["numpy"], "scipy": prov["scipy"]}
+    log = (json.loads(REVERIFY.read_text(encoding="utf-8")) if REVERIFY.is_file()
+           else {"description": "Code hashes re-verified against the W12 freeze. A record is accepted by "
+                                "run_w13_final.py only if all_match is true. final_config.json is unchanged.",
+                 "records": []})
+    log["records"].append(record)
+    REVERIFY.write_text(json.dumps(log, indent=2), encoding="utf-8")
+    if not record["all_match"]:
+        print("Kode sekarang TIDAK mereproduksi freeze W12. Dicatat, tetapi tidak diterima.", file=sys.stderr)
+        return 1
+    print(f"Kode sekarang mereproduksi freeze W12; hash dicatat di {REVERIFY.relative_to(ROOT)}.")
+    return 0
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--rehearsal", action="store_true", help="dress rehearsal on validation (test stays closed)")
     mode.add_argument("--open-test", action="store_true", help="the one-time W13 test run")
+    mode.add_argument("--reverify-code", metavar="REASON",
+                      help="accept changed model code if it still reproduces the W12 freeze")
     parser.add_argument("--test-file", type=Path, help="test interactions CSV (user_id,item_id,rating,timestamp)")
     parser.add_argument("--fit-on", choices=FIT_CHOICES, help="data used to fit the frozen models")
     args = parser.parse_args(argv)
-    if args.rehearsal:
+    if args.reverify_code is not None:
+        if args.fit_on or args.test_file:
+            parser.error("--reverify-code takes no --fit-on or --test-file")
+    elif args.rehearsal:
         if args.fit_on not in (None, "train"):
             parser.error("--rehearsal always fits on train (validation is its target)")
         args.fit_on = "train"
@@ -328,4 +398,6 @@ def parse_args(argv=None):
 
 if __name__ == "__main__":
     a = parse_args()
+    if a.reverify_code is not None:
+        sys.exit(reverify_code(a.reverify_code))
     sys.exit(run("rehearsal" if a.rehearsal else "test", a.fit_on, a.test_file))
