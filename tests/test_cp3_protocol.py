@@ -29,6 +29,13 @@ class MetricTests(unittest.TestCase):
         self.assertAlmostEqual(P.gini(np.array([5, 5, 5, 5])), 0.0)
         self.assertAlmostEqual(P.gini(np.array([0, 0, 0, 12])), 0.75)
 
+    def test_multi_cutoff_metrics(self):
+        rec = [5, 1, 6]
+        target = {5, 6}
+        self.assertAlmostEqual(P.precision_at_k(rec, target, 3), 2 / 3)
+        self.assertAlmostEqual(P.average_precision_at_k(rec, target, 3), (1 + 2 / 3) / 2)
+        self.assertAlmostEqual(P.reciprocal_rank_at_k(rec, target, 3), 1.0)
+
 
 class RankingTests(unittest.TestCase):
     def test_top_k_excludes_seen_and_breaks_ties_by_item_order(self):

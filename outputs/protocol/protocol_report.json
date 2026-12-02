@@ -1,0 +1,72 @@
+{
+  "train_rows": 427957,
+  "validation_rows": 41284,
+  "evaluable_users": 11850,
+  "candidate_items": 22753,
+  "long_tail_items": 5818,
+  "head_items": 4551,
+  "checks": [
+    {
+      "name": "candidate_ids_unique",
+      "passed": true,
+      "detail": "22753 kandidat"
+    },
+    {
+      "name": "candidates_subset_of_train_items",
+      "passed": true,
+      "detail": "0 kandidat tidak ada di train"
+    },
+    {
+      "name": "all_candidates_have_metadata",
+      "passed": true,
+      "detail": "22753/22753"
+    },
+    {
+      "name": "temporal_order_respected",
+      "passed": true,
+      "detail": "train_max=1628643090562, valid_min=1628643861248"
+    },
+    {
+      "name": "no_train_valid_pair_overlap",
+      "passed": true,
+      "detail": "0 overlap"
+    },
+    {
+      "name": "forbidden_fields_absent_from_allowed",
+      "passed": true,
+      "detail": "set()"
+    },
+    {
+      "name": "evaluable_users_positive",
+      "passed": true,
+      "detail": "11850 users"
+    },
+    {
+      "name": "all_evaluable_users_have_targets",
+      "passed": true,
+      "detail": "0 users tanpa target"
+    },
+    {
+      "name": "all_evaluable_users_have_training_items",
+      "passed": true,
+      "detail": "0 users tanpa training item"
+    },
+    {
+      "name": "candidate_items_all_in_warm",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "long_tail_items_exist",
+      "passed": true,
+      "detail": "5818 long-tail items"
+    },
+    {
+      "name": "head_items_exist",
+      "passed": true,
+      "detail": "4551 head items"
+    }
+  ],
+  "passed": 12,
+  "total": 12
+}
