@@ -1,0 +1,29 @@
+{
+  "configurations": 212,
+  "ndcg_floor": 0.007435861991170426,
+  "configs_passing_floor": 142,
+  "best_ndcg": {
+    "name": "E5 (g4, a0, b0)",
+    "ndcg@10": 0.0094428121645796,
+    "long_tail_exposure@10": 0.0838481012658227,
+    "long_tail_recall@10": 0.0067405957816916
+  },
+  "final": {
+    "name": "E5 (g8, a0, b24)",
+    "ndcg@10": 0.0074581573237762,
+    "long_tail_exposure@10": 0.6390464135021097,
+    "long_tail_recall@10": 0.0213089802130898,
+    "on_exposure_front": true,
+    "on_lt_recall_front": true
+  },
+  "max_exposure_above_floor": {
+    "name": "E5 (g8, a0, b24)",
+    "long_tail_exposure@10": 0.6390464135021097
+  },
+  "max_lt_recall_above_floor": {
+    "name": "E5 (g8, a0, b24)",
+    "long_tail_recall@10": 0.0213089802130898
+  },
+  "exposure_front_size": 23,
+  "lt_recall_front_size": 20
+}
