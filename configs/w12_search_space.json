@@ -1,0 +1,27 @@
+{
+  "version": "w12-v1",
+  "note": "Post-hoc extension of cp3-v1, written before the W12 runs but after W10/W11 validation results were known. The CP3 protocol, long-tail definition (<=5 total training interactions), and selection rules are unchanged. Validation only; test stays locked. Search method: exhaustive grid search. One pass: grids are not extended after results are seen; a selected value at a grid edge is reported as a limitation.",
+  "seed": 42,
+  "split_for_selection": "validation",
+  "cutoffs": [10, 20, 50],
+  "experiments": {
+    "E2": {"model": "mf", "why": "W10 picked 32, the smallest value in its grid",
+           "grid": {"factors": [8, 16, 32, 64, 128]}},
+    "E3": {"model": "tfidf", "why": "W10 picked 20000, the largest value in its grid",
+           "fixed": {"ngram_max": 1, "min_df": 2},
+           "grid": {"max_features": [20000, 40000, 100000]}},
+    "E4": {"model": "mf_rerank", "why": "W10 grid was too coarse between beta 12 and 18",
+           "grid": {"alpha": [0, 1, 2.5, 5, 7.5, 10, 20], "beta": [0, 6, 9, 12, 13.5, 15, 16.5, 18, 24]}},
+    "E5": {"model": "hybrid_rerank", "why": "W11 hybrid, rerun under the CP3 long-tail definition; W11 picked gamma at its grid edge (2)",
+           "score": "z_u(MF) + gamma*z_u(TFIDF) - alpha*pop_norm + beta*1[long tail]",
+           "grid": {"gamma": [0.5, 1, 2, 4, 8], "alpha": [0, 2, 5, 10], "beta": [0, 3, 6, 9, 12, 18, 24]}}
+  },
+  "selection_rules": {
+    "E2": "max ndcg@10; ties -> recall@10 -> fewer factors",
+    "E3": "max ndcg@10; ties -> recall@10 -> smaller max_features",
+    "E4": "max long_tail_exposure@10 subject to ndcg@10 >= 0.95 * ndcg@10 of the selected E2 MF; ties -> catalog_coverage@10 -> smaller weight sum",
+    "E5": "same rule and same floor as E4",
+    "final": "same rule applied to the union of E4 and E5"
+  },
+  "bootstrap": {"resamples": 5000, "seed": 42, "unit": "user (paired)", "confidence": 0.95}
+}

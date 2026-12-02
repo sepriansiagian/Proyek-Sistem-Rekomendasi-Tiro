@@ -72,7 +72,13 @@ class Protocol:
     relevant_rows: int
 
 
-def build_protocol(train: pd.DataFrame, valid: pd.DataFrame, item_ids: list[str]) -> Protocol:
+def build_protocol(train: pd.DataFrame, valid: pd.DataFrame, item_ids: list[str],
+                   popularity_positive_rating_min: float | None = None) -> Protocol:
+    """The frozen protocol counts ALL training interactions (default None).
+
+    popularity_positive_rating_min is only for the exploratory W11 run, which counts
+    training rows with rating >= that value for popularity, long-tail, and head.
+    """
     item_index = {item: i for i, item in enumerate(item_ids)}
     relevant = valid[(valid.rating >= PROTOCOL["relevant_rating_min"]) & valid.item_id.isin(item_index)]
     user_ids = sorted(set(train.user_id) & set(relevant.user_id))
@@ -85,7 +91,9 @@ def build_protocol(train: pd.DataFrame, valid: pd.DataFrame, item_ids: list[str]
     known = train[train.user_id.isin(user_index) & train.item_id.isin(item_index)]
     for u, i in zip(known.user_id, known.item_id):
         seen[user_index[u]].add(item_index[i])
-    popularity = train.groupby("item_id").size().reindex(item_ids).fillna(0).to_numpy(dtype=np.int64)
+    counted = train if popularity_positive_rating_min is None else train[
+        train.rating >= popularity_positive_rating_min]
+    popularity = counted.groupby("item_id").size().reindex(item_ids).fillna(0).to_numpy(dtype=np.int64)
     tail = popularity <= PROTOCOL["long_tail_max_train_interactions"]
     n_head = int(np.ceil(PROTOCOL["head_item_share"] * len(item_ids)))
     order = np.lexsort((np.asarray(item_ids), -popularity))
@@ -248,12 +256,12 @@ def evaluate(recs: list[np.ndarray], protocol: Protocol, k: int = PROTOCOL["top_
     return summary, detail
 
 
-def load_development_data():
+def load_development_data(popularity_positive_rating_min: float | None = None):
     """Loads only train + validation + candidates + allowed item fields (never test)."""
     train, valid = load_split("train"), load_split("validation")
     item_ids = load_candidates()
-    items = load_items(ALLOWED_ITEM_FIELDS)
-    protocol = build_protocol(train, valid, item_ids)
+    items = load_items()
+    protocol = build_protocol(train, valid, item_ids, popularity_positive_rating_min)
     return train, valid, item_ids, items, protocol
 
 
