@@ -69,7 +69,7 @@ def expand(spec):
 
 def rank_users(protocol, score_fn, keys):
     """score_fn(user_idx_array) -> {key: dense score matrix}; returns {key: list of top-k arrays}."""
-    k = P.PROTOCOL["top_k"]
+    k = max(P.PROTOCOL["cutoffs"])
     tie_rank = np.argsort(np.argsort(np.asarray(protocol.item_ids)))
     recs = {key: [] for key in keys}
     for start in range(0, len(protocol.user_ids), BATCH):
@@ -105,6 +105,14 @@ def run_experiment(exp, spec, cfg, data, factors_for_e4=None):
             fn = lambda idx: {None: (prof[idx] @ X.T).toarray()}
             out.append((params, rank_users(protocol, fn, [None])[None], {"vocabulary_size": vocab}))
         return out
+    if model == "ease":
+        out = []
+        for params in grid:
+            dtype = np.float32 if spec["fixed"].get("dtype", "float32") == "float32" else np.float64
+            scores = models.train_ease(train, protocol, params["l2_reg"], dtype=dtype)
+            fn_scores = scores  # captured per params iteration
+            out.append((params, rank_users(protocol, lambda idx, s=fn_scores: {None: s[idx]}, [None])[None], {}))
+        return out
     if model == "mf_rerank":
         if factors_for_e4 is None:
             raise RuntimeError("E4 needs the selected E2 factors: run E2 first or pass --mf-factors")
@@ -125,13 +133,14 @@ def run_experiment(exp, spec, cfg, data, factors_for_e4=None):
 
 # --------------------------------------------------------------- logging ---
 
-def log_run(exp, spec, cfg, params, recs, extra, protocol, provenance, started, duration):
+def log_run(exp, spec, cfg, params, recs, extra, protocol, provenance, started, duration, tuning_method="grid-search"):
     metrics, per_user = P.evaluate(recs, protocol)
     rid = run_id(exp, spec["model"], params, cfg["seed"])
     run_dir = EXP_DIR / "runs" / rid
     run_dir.mkdir(parents=True, exist_ok=True)
     run_cfg = {"run_id": rid, "experiment": exp, "model": spec["model"], "params": params,
                "fixed": spec["fixed"], "seed": cfg["seed"], "split": "validation",
+               "tuning_method": tuning_method,
                "config_version": cfg["version"], "protocol": P.PROTOCOL, **provenance, **extra,
                "started_at": started}
     (run_dir / "config.json").write_text(json.dumps(run_cfg, indent=2), encoding="utf-8")
@@ -139,6 +148,7 @@ def log_run(exp, spec, cfg, params, recs, extra, protocol, provenance, started, 
     per_user.to_csv(run_dir / "per_user.csv.gz", index=False)
     row = {"run_id": rid, "experiment": exp, "model": spec["model"], "params": json.dumps(params),
            "seed": cfg["seed"], "split": "validation", "config_version": cfg["version"], **provenance,
+           "tuning_method": tuning_method,
            "started_at": started, "duration_s": round(duration, 1), **metrics}
     EXP_DIR.mkdir(exist_ok=True)
     pd.DataFrame([row]).to_csv(LOG, mode="a", header=not LOG.exists(), index=False)
@@ -171,6 +181,9 @@ def select(exp, cfg):
                            ng=runs.params_dict.map(lambda p: p["ngram_max"]))
         best = runs.sort_values(["ndcg@10", "recall@10", "mf", "ng"],
                                 ascending=[False, False, True, True]).iloc[0]
+    elif exp == "E5":
+        runs = runs.assign(l2=runs.params_dict.map(lambda p: p["l2_reg"]))
+        best = runs.sort_values(["ndcg@10", "recall@10", "l2"], ascending=[False, False, True]).iloc[0]
     elif exp == "E4":
         e2 = select("E2", cfg)
         floor = 0.95 * e2["metrics"]["ndcg@10"]
@@ -192,6 +205,9 @@ def main():
     parser.add_argument("--mf-factors", type=int, help="override the E2-selected factors used by E4")
     parser.add_argument("--dry-run", action="store_true", help="print the planned run ids only")
     parser.add_argument("--select", action="store_true", help="write experiments/selection.json")
+    parser.add_argument("--grid-search", action="store_true",
+                        help="explicitly run the full grid-search matrix (full-grid is the default for --experiments)")
+    parser.add_argument("--tuning-method", choices=["grid-search", "manual"], default="grid-search")
     args = parser.parse_args()
     cfg = json.loads((ROOT / args.config).read_text(encoding="utf-8"))
     np.random.seed(cfg["seed"])
@@ -220,7 +236,8 @@ def main():
             results = run_experiment(exp, spec, cfg, data, factors)
             duration = (time.time() - t0) / len(results)
             for params, recs, extra in results:
-                log_run(exp, spec, cfg, params, recs, extra, data[4], provenance, started, duration)
+                tuning_method = args.tuning_method if (args.grid_search or args.tuning_method == "grid-search") else "manual"
+                log_run(exp, spec, cfg, params, recs, extra, data[4], provenance, started, duration, tuning_method)
     if args.select:
         selection = {exp: select(exp, cfg) for exp in cfg["experiments"]}
         SELECTION.write_text(json.dumps(selection, indent=2, default=str), encoding="utf-8")

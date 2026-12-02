@@ -54,6 +54,32 @@ python make_w10_report.py                                   # -> reports/w10/has
 | `reports/w10/analisis_awal.md` | Analisis awal hasil, anomali, keterbatasan, dan insight W11–W12. |
 | `reports/w10/validasi_manual_metrik.md` | Perhitungan manual metrik untuk 3 user (test: `tests/test_manual_metric_validation.py`). |
 
+## W11 — Grid-search dan laporan hasil eksperimen
+
+W11 memperluas runner CP3 dengan grid-search eksplisit pada split validation dan metrik cutoff
+10, 20, dan 50. Perluasan ini tidak membuka test split.
+
+```powershell
+python -m unittest discover -s tests -v
+python run_experiments.py --grid-search --experiments E1 E2 E3 E4
+python run_experiments.py --select
+python make_w11_report.py
+```
+
+`run_experiments.py --grid-search` menjalankan seluruh kombinasi search space CP3:
+MF factors, TF-IDF max features/ngram, dan grid alpha/beta reranking. Konfigurasi terbaik masih dipilih
+oleh aturan seleksi yang sudah diregistrasi di `configs/cp3_search_space.json` dan disimpan ke
+`experiments/selection.json`.
+
+Output W11:
+
+| File/folder | Isi |
+|---|---|
+| `experiments/experiment_log.csv` | Satu baris per konfigurasi untuk NDCG/Recall/Precision/MAP/MRR@10/20/50. |
+| `experiments/runs/*/per_user.csv.gz` | Metrik per evaluable user untuk analisis segmentasi. |
+| `reports/w11/` | Tabel utama, top-5 hyperparameter, perbandingan baseline, dan laporan markdown. |
+| `figures/` | Grafik NDCG model dan heatmap grid E4 dalam PNG/PDF. |
+
 ## W6 — Baseline dan sanity check
 
 ```powershell
