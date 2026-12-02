@@ -84,11 +84,13 @@ python run_w13_final.py --open-test --test-file data/interactions_test.csv --fit
 | `experiments/w13_rehearsal/` | Hasil rehearsal di validation, termasuk cek kecocokan dengan metrik freeze W12. |
 | `experiments/w13_final/` | Hasil test, `TEST_OPENED.json` (penanda run sekali pakai), dan `run_info.json` (hash file test, commit, cek leakage). |
 | `reports/w13/hasil_test.md` | Tabel hasil test yang dibuat otomatis. |
+| `make_w13_tradeoff.py` | Kurva trade-off NDCG@10 vs long-tail (Pareto front) dari 212 konfigurasi W12. Laporan: `reports/w13/analisis_tradeoff.md`, gambar: `reports/w13/tradeoff_ndcg_longtail.svg`. |
+| `configs/w13_code_reverification.json` | Catatan verifikasi ulang kode yang berubah setelah freeze (`python run_w13_final.py --reverify-code "alasan"`). |
 | `make_w13_stat_audit.py` | Audit statistik hasil W12 di validation: koreksi Holm dan uji post-hoc Hybrid (4, 0, 0). Laporan: `reports/w13/koreksi_uji_berganda.md`. |
 
 Pengaman yang dijalankan sebelum test dibaca:
 
-- Hash `cp3_protocol.py`, `cp3_models.py`, `run_w12_final.py`, data train/validation, `items.csv`, dan search space harus sama dengan yang dicatat di `configs/final_config.json`. Kalau berbeda, run dibatalkan.
+- Hash `cp3_protocol.py`, `cp3_models.py`, `run_w12_final.py`, data train/validation, `items.csv`, dan search space harus sama dengan yang dicatat di `configs/final_config.json`. Kalau berbeda, run dibatalkan. Kode model boleh berbeda hanya jika sudah lolos `--reverify-code` (semua metrik freeze tetap cocok); data dan search space tidak bisa diverifikasi ulang.
 - `experiments/w13_final/TEST_OPENED.json` ditulis sebelum file test dibaca. Kalau file ini sudah ada, run kedua ditolak. Commit file ini bersama hasilnya.
 - Test harus sepenuhnya setelah validation (timestamp) dan tidak boleh berbagi pasangan user-item dengan validation.
 
