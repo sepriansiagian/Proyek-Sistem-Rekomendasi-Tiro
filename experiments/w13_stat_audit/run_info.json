@@ -1,0 +1,50 @@
+{
+  "created_at": "2026-12-02T03:48:57+00:00",
+  "split": "validation",
+  "test_used": false,
+  "bootstrap": {
+    "resamples": 5000,
+    "seed": 42,
+    "unit": "user (paired)",
+    "confidence": 0.95
+  },
+  "posthoc_model": {
+    "name": "hybrid_g4_a0_b0",
+    "gamma": 4.0,
+    "alpha": 0.0,
+    "beta": 0.0,
+    "ndcg@10": 0.0094428121645796,
+    "recall@10": 0.0163424790284922
+  },
+  "posthoc_model_top10": {
+    "recall@10": 0.016342479028492275,
+    "ndcg@10": 0.009442812164579664,
+    "catalog_coverage@10": 0.5656836461126006,
+    "catalog_items_recommended@10": 12871,
+    "average_recommended_popularity@10": 338.16140928270045,
+    "long_tail_exposure@10": 0.08384810126582279,
+    "head_exposure@10": 0.7137299578059072,
+    "exposure_gini@10": 0.8784431835482909,
+    "long_tail_relevant_hits@10": 31,
+    "long_tail_recall@10": 0.006740595781691672,
+    "users_evaluated": 11850,
+    "users_with_k_recs": 11850,
+    "users_with_seen_item_recommended": 0
+  },
+  "provenance": {
+    "git_commit": "7534214",
+    "git_dirty": false,
+    "data_sha256_12": "221578629c83",
+    "items_sha256_12": "982e62598254",
+    "code_sha256_12": {
+      "run_w12_final.py": "fe2496019a5d",
+      "cp3_protocol.py": "995eb67a3aa8",
+      "cp3_models.py": "dde6b252dc9c"
+    },
+    "search_space_sha256_12": "a3c42103deae",
+    "python": "3.15.0",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "scipy": "1.18.1"
+  }
+}
