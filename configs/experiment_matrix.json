@@ -1,0 +1,85 @@
+{
+  "version": "cp3-v1",
+  "seed": 42,
+  "primary_metric": "ndcg@10",
+  "secondary_metric": "recall@10",
+  "protocol": {
+    "k": 10,
+    "pool": 100,
+    "relevance_min": 4.0,
+    "head_share": 0.20,
+    "long_tail_max": 5,
+    "cutoffs": [10, 20, 50],
+    "split": "official absolute-timestamp split",
+    "candidate_policy": "shared warm candidate universe minus each user's training items",
+    "evaluable_user_policy": "user has >=1 training interaction and >=1 relevant validation item in the warm candidate universe"
+  },
+  "experiments": {
+    "E1": {
+      "model": "popularity",
+      "purpose": "Popularity baseline (non-personalised)",
+      "fixed": {},
+      "grid": {}
+    },
+    "E2": {
+      "model": "mf",
+      "purpose": "PureSVD MF — collaborative baseline",
+      "fixed": {"max_iter": 7000, "rating_values": "explicit 1-5"},
+      "grid": {"factors": [32, 64, 128]}
+    },
+    "E3": {
+      "model": "tfidf",
+      "purpose": "TF-IDF CBF — content-based baseline",
+      "fixed": {
+        "min_df": 2,
+        "fields": ["title", "content_text_basic", "main_category", "store", "features", "description"]
+      },
+      "grid": {"max_features": [5000, 10000, 20000], "ngram_max": [1, 2]}
+    },
+    "E4": {
+      "model": "hybrid",
+      "purpose": "Hybrid MF+TF-IDF — inherits selected E2 factors + E3 features",
+      "fixed": {},
+      "grid": {"alpha": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]}
+    },
+    "E5": {
+      "model": "hybrid_r1",
+      "purpose": "R1: Hybrid + penalti popularitas — inherits selected E4",
+      "fixed": {},
+      "grid": {"lam": [0.0, 0.1, 0.2, 0.3, 0.5, 1.0]}
+    },
+    "E6": {
+      "model": "hybrid_r2",
+      "purpose": "R2: Hybrid + personalised xQuAD — inherits selected E4",
+      "fixed": {"pool": 100},
+      "grid": {"lam": [0.0, 0.1, 0.2, 0.3, 0.5]}
+    },
+    "E7": {
+      "model": "rp3b",
+      "purpose": "RP3β — hemat RAM, graph random-walk CF",
+      "fixed": {"top_k_sim": 100},
+      "grid": {"alpha": [0.5, 1.0], "beta": [0.0, 0.5, 1.0]}
+    },
+    "E8": {
+      "model": "ease",
+      "purpose": "EASE closed-form item-item CF (Steck 2019) — butuh ~4 GB RAM",
+      "fixed": {"dtype": "float32"},
+      "grid": {"l2_reg": [100, 500, 1000, 5000]}
+    }
+  },
+  "selection_rules": {
+    "E1": "no tuning — single run",
+    "E2": "max ndcg@10; ties → recall@10 → fewer factors",
+    "E3": "max ndcg@10; ties → recall@10 → smaller max_features → ngram_max=1",
+    "E4": "max ndcg@10; ties → recall@10 → smaller alpha (lebih banyak MF)",
+    "E5": "max lt_share@10 subject to ndcg@10 >= 0.95 × ndcg@10(E4 terpilih); ties → catalog_coverage@10",
+    "E6": "max lt_share@10 subject to ndcg@10 >= 0.95 × ndcg@10(E4 terpilih); ties → catalog_coverage@10",
+    "E7": "max ndcg@10; ties → recall@10 → smaller alpha",
+    "E8": "max ndcg@10; ties → recall@10 → smaller l2_reg"
+  },
+  "rq": {
+    "RQ1": "Dapatkah popularity-aware reranking meningkatkan long-tail exposure?",
+    "RQ2": "Berapa trade-off antara long-tail exposure dan NDCG@10?",
+    "constraint": "Penurunan relatif NDCG@10 <= 5% dari base model"
+  }
+}
