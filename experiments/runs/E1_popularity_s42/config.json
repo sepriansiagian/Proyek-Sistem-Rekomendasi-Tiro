@@ -8,6 +8,7 @@
   },
   "seed": 42,
   "split": "validation",
+  "tuning_method": "grid-search",
   "config_version": "cp3-v1",
   "protocol": {
     "split": "official absolute-timestamp split (no reshuffle, no new split)",
@@ -17,13 +18,18 @@
     "item_file": "items.csv",
     "relevant_rating_min": 4.0,
     "top_k": 10,
+    "cutoffs": [
+      10,
+      20,
+      50
+    ],
     "long_tail_max_train_interactions": 5,
     "head_item_share": 0.2,
     "candidate_policy": "shared warm candidate universe minus each user's training items",
     "evaluable_user_policy": "user has >=1 training interaction and >=1 relevant validation item in the warm candidate universe"
   },
-  "git_commit": "91dedd6",
-  "git_dirty": false,
+  "git_commit": "da2874d",
+  "git_dirty": true,
   "data_sha": "221578629c83",
-  "started_at": "2026-11-14T12:58:52+00:00"
+  "started_at": "2026-11-21T13:59:35+00:00"
 }

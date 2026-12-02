@@ -54,20 +54,6 @@ python make_w10_report.py                                   # -> reports/w10/has
 | `reports/w10/analisis_awal.md` | Analisis awal hasil, anomali, keterbatasan, dan insight W11–W12. |
 | `reports/w10/validasi_manual_metrik.md` | Perhitungan manual metrik untuk 3 user (test: `tests/test_manual_metric_validation.py`). |
 
-## W12 — Tuning terakhir dan freeze
-
-```powershell
-py -3.12 run_w12_final.py --verify-freeze   # bangun ulang model final dan cocokkan metriknya
-py -3.12 run_w12_final.py                   # tuning penuh; menimpa experiments/w12_final/ dan configs/final_config.json
-```
-
-| File | Isi |
-|---|---|
-| `configs/w12_search_space.json` | Search space dan aturan seleksi W12. |
-| `configs/final_config.json` | Konfigurasi final: model, hyperparameter, seed, dan protokol. |
-| `experiments/w12_final/` | Hasil grid, ablation, uji statistik, dan metrik per user. |
-| `reports/w12/freeze_model_dan_eksperimen.md` | Dokumentasi freeze. |
-
 ## W6 — Baseline dan sanity check
 
 ```powershell

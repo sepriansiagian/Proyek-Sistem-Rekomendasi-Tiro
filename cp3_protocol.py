@@ -27,6 +27,7 @@ PROTOCOL = {
     "item_file": "items.csv",
     "relevant_rating_min": 4.0,
     "top_k": 10,
+    "cutoffs": [10, 20, 50],
     "long_tail_max_train_interactions": 5,
     "head_item_share": 0.20,
     "candidate_policy": "shared warm candidate universe minus each user's training items",
@@ -35,7 +36,7 @@ PROTOCOL = {
 SPLIT_FILES = {"train": PROTOCOL["train_file"], "validation": PROTOCOL["validation_file"]}
 # Test stays locked during development; it is opened only for the final W13 run.
 LOCKED_SPLITS = {"test"}
-ALLOWED_ITEM_FIELDS = ["item_id", "title", "content_text_basic"]
+ALLOWED_ITEM_FIELDS = ["item_id", "title", "content_text_basic", "main_category", "store", "features", "description"]
 FORBIDDEN_ITEM_FIELDS = {"average_rating", "rating_number"}
 
 
@@ -169,6 +170,31 @@ def ndcg_at_k(rec, target: set[int], k: int) -> float:
     return float(dcg / ideal) if ideal else 0.0
 
 
+def precision_at_k(rec, target: set[int], k: int) -> float:
+    if k <= 0:
+        return 0.0
+    return len(set(rec[:k]) & target) / k
+
+
+def average_precision_at_k(rec, target: set[int], k: int) -> float:
+    if not target:
+        return 0.0
+    hit_count = 0
+    precision_sum = 0.0
+    for rank, item in enumerate(rec[:k], start=1):
+        if item in target:
+            hit_count += 1
+            precision_sum += hit_count / rank
+    return precision_sum / min(k, len(target))
+
+
+def reciprocal_rank_at_k(rec, target: set[int], k: int) -> float:
+    for rank, item in enumerate(rec[:k], start=1):
+        if item in target:
+            return 1.0 / rank
+    return 0.0
+
+
 def gini(counts: np.ndarray) -> float:
     """Gini index of exposure over the whole candidate catalog (0 = equal, 1 = concentrated)."""
     x = np.sort(np.asarray(counts, dtype=np.float64))
@@ -180,34 +206,51 @@ def gini(counts: np.ndarray) -> float:
 
 def evaluate(recs: list[np.ndarray], protocol: Protocol, k: int = PROTOCOL["top_k"]):
     """Returns (summary metrics, per-user metrics DataFrame) for one model run."""
-    per_user, tail_hits, tail_targets = [], 0, 0
+    cutoffs = sorted(set([k, *PROTOCOL["cutoffs"]]))
+    per_user, exposure, tail_hits, tail_targets = [], {}, 0, 0
+    for cutoff in cutoffs:
+        per_user_metrics = {}
+    per_user = []
     for u, rec in enumerate(recs):
         target = protocol.targets[u]
-        per_user.append({"user_id": protocol.user_ids[u],
-                         f"recall@{k}": recall_at_k(rec, target, k),
-                         f"ndcg@{k}": ndcg_at_k(rec, target, k)})
+        row = {"user_id": protocol.user_ids[u]}
+        for cutoff in cutoffs:
+            row[f"recall@{cutoff}"] = recall_at_k(rec, target, cutoff)
+            row[f"precision@{cutoff}"] = precision_at_k(rec, target, cutoff)
+            row[f"ndcg@{cutoff}"] = ndcg_at_k(rec, target, cutoff)
+            row[f"map@{cutoff}"] = average_precision_at_k(rec, target, cutoff)
+            row[f"mrr@{cutoff}"] = reciprocal_rank_at_k(rec, target, cutoff)
+        per_user.append(row)
         tail_target = {i for i in target if protocol.tail[i]}
         tail_targets += len(tail_target)
         tail_hits += len(set(rec[:k]) & tail_target)
-    flat = np.concatenate([r[:k] for r in recs])
-    exposure = np.bincount(flat, minlength=len(protocol.item_ids))
     detail = pd.DataFrame(per_user)
-    summary = {
-        f"recall@{k}": float(detail[f"recall@{k}"].mean()),
-        f"ndcg@{k}": float(detail[f"ndcg@{k}"].mean()),
-        f"catalog_coverage@{k}": float((exposure > 0).mean()),
-        f"catalog_items_recommended@{k}": int((exposure > 0).sum()),
-        f"average_recommended_popularity@{k}": float(protocol.popularity[flat].mean()),
-        f"long_tail_exposure@{k}": float(protocol.tail[flat].mean()),
-        f"head_exposure@{k}": float(protocol.head[flat].mean()),
-        f"exposure_gini@{k}": gini(exposure),
-        f"long_tail_relevant_hits@{k}": int(tail_hits),
-        f"long_tail_recall@{k}": float(tail_hits / tail_targets) if tail_targets else 0.0,
-        "users_evaluated": len(recs),
-        "users_with_k_recs": int(sum(len(r) == k for r in recs)),
-        "users_with_seen_item_recommended": int(sum(bool(set(r.tolist()) & protocol.seen[u])
-                                                    for u, r in enumerate(recs))),
-    }
+    summary = {}
+    for cutoff in cutoffs:
+        flat = np.concatenate([r[:cutoff] for r in recs])
+        exposure = np.bincount(flat, minlength=len(protocol.item_ids))
+        summary.update({
+            f"recall@{cutoff}": float(detail[f"recall@{cutoff}"].mean()),
+            f"precision@{cutoff}": float(detail[f"precision@{cutoff}"].mean()),
+            f"ndcg@{cutoff}": float(detail[f"ndcg@{cutoff}"].mean()),
+            f"map@{cutoff}": float(detail[f"map@{cutoff}"].mean()),
+            f"mrr@{cutoff}": float(detail[f"mrr@{cutoff}"].mean()),
+            f"catalog_coverage@{cutoff}": float((exposure > 0).mean()),
+            f"catalog_items_recommended@{cutoff}": int((exposure > 0).sum()),
+            f"average_recommended_popularity@{cutoff}": float(protocol.popularity[flat].mean()),
+            f"long_tail_exposure@{cutoff}": float(protocol.tail[flat].mean()),
+            f"head_exposure@{cutoff}": float(protocol.head[flat].mean()),
+            f"exposure_gini@{cutoff}": gini(exposure),
+            f"long_tail_relevant_hits@{cutoff}": int(sum(len(set(r[:cutoff]) & {i for i in protocol.targets[u] if protocol.tail[i]})
+                                                         for u, r in enumerate(recs))),
+        })
+        cutoff_tail_targets = sum(sum(bool(protocol.tail[i]) for i in protocol.targets[u]) for u in range(len(recs)))
+        cutoff_tail_hits = summary[f"long_tail_relevant_hits@{cutoff}"]
+        summary[f"long_tail_recall@{cutoff}"] = float(cutoff_tail_hits / cutoff_tail_targets) if cutoff_tail_targets else 0.0
+    summary["users_evaluated"] = len(recs)
+    summary["users_with_k_recs"] = int(sum(len(r) >= k for r in recs))
+    summary["users_with_seen_item_recommended"] = int(sum(bool(set(r[:k].tolist()) & protocol.seen[u])
+                                                        for u, r in enumerate(recs)))
     assert summary["users_with_seen_item_recommended"] == 0, "training items leaked into recommendations"
     assert summary["users_with_k_recs"] == len(recs), "every evaluable user must get k recommendations"
     return summary, detail
