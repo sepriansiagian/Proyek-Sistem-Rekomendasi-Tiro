@@ -29,12 +29,19 @@
       "purpose": "Track C: popularity-aware reranking of the selected E2 MF (RQ1, RQ2)",
       "fixed": {"mf_factors": "selected_E2"},
       "grid": {"alpha": [0, 1, 5, 10, 20], "beta": [0, 6, 12, 18, 24]}
+    },
+    "E5": {
+      "model": "ease",
+      "purpose": "EASE closed-form item-item CF baseline (Steck 2019)",
+      "fixed": {"dtype": "float32"},
+      "grid": {"l2_reg": [100, 500, 1000, 5000]}
     }
   },
   "selection_rules": {
     "E1": "no tuning",
     "E2": "max validation ndcg@10; ties -> recall@10 -> fewer factors",
     "E3": "max validation ndcg@10; ties -> recall@10 -> smaller max_features -> ngram_max=1",
-    "E4": "max long_tail_exposure@10 subject to ndcg@10 >= 0.95 * ndcg@10 of the selected E2 MF; ties -> catalog_coverage@10 -> smaller alpha+beta; the full alpha x beta grid is reported as the RQ2 trade-off curve"
+    "E4": "max long_tail_exposure@10 subject to ndcg@10 >= 0.95 * ndcg@10 of the selected E2 MF; ties -> catalog_coverage@10 -> smaller alpha+beta; the full alpha x beta grid is reported as the RQ2 trade-off curve",
+    "E5": "max validation ndcg@10; ties -> recall@10 -> smaller l2_reg"
   }
 }
