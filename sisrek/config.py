@@ -27,3 +27,6 @@ FORBIDDEN_ITEM_FIELDS = {"average_rating", "rating_number"}
 EXP_DIR        = ROOT / "experiments"
 EXP_LOG        = EXP_DIR / "experiment_log.csv"
 SELECTION_FILE = EXP_DIR / "selection.json"
+
+# Versi konfigurasi protokol — naikkan jika konstanta di atas berubah
+PROTOCOL_VERSION = "1.0.0"
